@@ -5,8 +5,8 @@ Checks:
   1. agent/*.md and presets/*.md have a well-formed YAML frontmatter
      (parsed by a small built-in parser, so no pip install is needed).
   2. Every `permission` key and value is one OpenCode actually accepts.
-  3. examples/opencode.jsonc is valid JSONC.
-  4. Relative links in README.md / README_EN.md point at files that exist.
+  3. examples/*.jsonc are valid JSONC.
+  4. Relative links in README.md / README_EN.md / docs/*.md point at files that exist.
 
 Standard library only. CI additionally runs scripts/ci_yaml_check.py, which uses
 PyYAML to catch YAML syntax this subset parser would reject or misread.
@@ -27,9 +27,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 AGENT_DIR = ROOT / "agent"
 PRESET_DIR = ROOT / "presets"
-EXAMPLE_CONFIG = ROOT / "examples" / "opencode.jsonc"
+EXAMPLE_DIR = ROOT / "examples"
+EXAMPLE_CONFIG = EXAMPLE_DIR / "opencode.jsonc"
+EXAMPLE_CONFIG_V2 = EXAMPLE_DIR / "opencode.v2.jsonc"
 READMES = (ROOT / "README.md", ROOT / "README_EN.md")
-EXTRA_DOCS = (ROOT / "CONTRIBUTING.md",)
+EXTRA_DOCS = (
+    ROOT / "CONTRIBUTING.md",
+    ROOT / "CHANGELOG.md",
+    ROOT / "docs" / "how-it-works.md",
+    ROOT / "docs" / "faq.md",
+    ROOT / "docs" / "compatibility.md",
+)
 
 ACTIONS = {"allow", "ask", "deny"}
 
@@ -348,21 +356,28 @@ def check_agent_file(path: Path) -> None:
         fail(path, "custom agents default to question: deny - set 'question: allow' explicitly")
 
 
-def check_example_config(path: Path) -> None:
+def _load_jsonc(path: Path):
     try:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         fail(path, "file is not valid UTF-8")
-        return
+        return None
     if text.startswith("\ufeff"):
         text = text[1:]
     try:
         data = json.loads(strip_jsonc(text))
     except json.JSONDecodeError as exc:
         fail(path, f"invalid JSONC: {exc.msg} at line {exc.lineno} column {exc.colno}")
-        return
+        return None
     if not isinstance(data, dict):
         fail(path, "top-level value must be an object")
+        return None
+    return data
+
+
+def check_example_config(path: Path) -> None:
+    data = _load_jsonc(path)
+    if data is None:
         return
     if data.get("default_agent") != "auto-edit":
         warn(path, f"default_agent is {data.get('default_agent')!r}, expected 'auto-edit'")
@@ -374,6 +389,46 @@ def check_example_config(path: Path) -> None:
         entry = agents.get(builtin)
         if not isinstance(entry, dict) or entry.get("disable") is not True:
             warn(path, f"agent.{builtin}.disable is not true in the example")
+
+
+def check_example_config_v2(path: Path) -> None:
+    data = _load_jsonc(path)
+    if data is None:
+        return
+    if data.get("default_agent") != "auto-edit":
+        warn(path, f"default_agent is {data.get('default_agent')!r}, expected 'auto-edit'")
+    agents = data.get("agents")
+    if not isinstance(agents, dict):
+        fail(path, "'agents' must be an object")
+        return
+    for builtin in ("build", "plan"):
+        entry = agents.get(builtin)
+        if not isinstance(entry, dict) or entry.get("disabled") is not True:
+            warn(path, f"agents.{builtin}.disabled is not true in the V2 example")
+
+
+def _skip_ws_and_comments(text: str, index: int) -> int:
+    """Advance past whitespace and JSONC comments. Strings are not skipped."""
+    n = len(text)
+    i = index
+    while i < n:
+        ch = text[i]
+        if ch in " \t\r\n":
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "/":
+            i += 2
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "*":
+            i += 2
+            while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
+                i += 1
+            i = min(n, i + 2)
+            continue
+        break
+    return i
 
 
 def strip_jsonc(text: str) -> str:
@@ -405,12 +460,10 @@ def strip_jsonc(text: str) -> str:
             i += 2
             while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
                 i += 1
-            i += 2
+            i = min(n, i + 2)
             continue
         if ch == ",":
-            j = i + 1
-            while j < n and text[j] in " \t\r\n":
-                j += 1
+            j = _skip_ws_and_comments(text, i + 1)
             if j < n and text[j] in "}]":
                 i += 1
                 continue
@@ -437,7 +490,9 @@ def check_readme_links(path: Path) -> set[str]:
             continue
         target = target.replace("%20", " ")
         targets.add(target)
-        if not (ROOT / target).exists():
+        resolved = (path.parent / target).resolve()
+        root_resolved = (ROOT / target).resolve()
+        if not resolved.exists() and not root_resolved.exists():
             fail(path, f"broken relative link: {raw}")
     return targets
 
@@ -452,10 +507,18 @@ def main() -> int:
     for path in agent_files + preset_files:
         check_agent_file(path)
 
+    example_count = 0
     if not EXAMPLE_CONFIG.is_file():
         fail(EXAMPLE_CONFIG, "example config is missing")
     else:
         check_example_config(EXAMPLE_CONFIG)
+        example_count += 1
+
+    if EXAMPLE_CONFIG_V2.is_file():
+        check_example_config_v2(EXAMPLE_CONFIG_V2)
+        example_count += 1
+    else:
+        fail(EXAMPLE_CONFIG_V2, "V2 example config is missing")
 
     link_sets = {}
     for readme in READMES:
@@ -464,9 +527,13 @@ def main() -> int:
             continue
         link_sets[readme.name] = check_readme_links(readme)
 
+    extra_docs_checked = 0
     for doc in EXTRA_DOCS:
         if doc.is_file():
             check_readme_links(doc)
+            extra_docs_checked += 1
+        else:
+            fail(doc, "documentation file is missing")
     if len(link_sets) == 2:
         # The language switcher at the top points at the other README, so drop
         # those two targets before comparing.
@@ -492,13 +559,13 @@ def main() -> int:
             print(f"::warning file={rel},line={line or 1}::{msg}")
         print(f"WARN  {prefix}{msg}")
 
-    checked = len(agent_files) + len(preset_files) + 1 + len(link_sets)
     if errors:
         print(f"\nFAILED: {len(errors)} error(s), {len(warnings)} warning(s).")
         return 1
     print(
         f"OK: {len(agent_files)} agent file(s), {len(preset_files)} preset(s), "
-        f"1 example config, {len(link_sets)} README(s) checked, {len(warnings)} warning(s)."
+        f"{example_count} example config(s), {len(link_sets)} README(s), "
+        f"{extra_docs_checked} doc file(s) checked, {len(warnings)} warning(s)."
     )
     return 0
 

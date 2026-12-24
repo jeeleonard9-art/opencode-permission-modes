@@ -74,7 +74,7 @@ cd opencode-permission-modes
 chmod +x install.sh && ./install.sh
 ```
 
-脚本只做两件事：把 `agent/*.md` 复制到配置目录（内容不同的先备份成 `.bak`，完全相同就跳过）；如果配置目录里还没有配置文件，就放一份示例进去。它**不会覆盖**你已有的 `opencode.json`。同时会在配置目录写一个 `.opencode-permission-modes.manifest`，记录装了什么、备份是哪个——卸载脚本靠它还原。
+脚本只做两件事：把 `agent/*.md` 复制到配置目录（内容不同的先备份成 `.bak`，完全相同就跳过）；如果配置目录里还没有配置文件，就放一份示例进去。它**不会覆盖**你已有的 `opencode.json`。同时会在配置目录写一个 `.opencode-permission-modes.manifest`，记录装了什么、备份是哪个——卸载脚本靠它还原。之后再装一次或升级时，清单仍指向**第一次安装前**的那份备份，不会被后来的快照顶掉。
 
 ### 卸载
 
@@ -112,14 +112,14 @@ powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
    }
    ```
 
-   完整示例见 [`examples/opencode.jsonc`](examples/opencode.jsonc)。这一步是可选的——不加也能用，只是 `build` / `plan` 还会留在列表里。
+   完整示例见 [`examples/opencode.jsonc`](examples/opencode.jsonc)（OpenCode 1.x）。如果你已经在用 OpenCode 2，改用原生写法 [`examples/opencode.v2.jsonc`](examples/opencode.v2.jsonc)。这一步是可选的——不加也能用，只是 `build` / `plan` 还会留在列表里。
 
 3. 重启 OpenCode（新加的 agent 文件在启动时才会被扫描）。
 
 ## 使用
 
 - **桌面版**：输入框上方的 agent 选择器，或按 `Ctrl + .` / `Shift + Ctrl + .` 循环切换。
-- **TUI**：`Tab`（取决于你的 `tui.json` 里 `agent_cycle` 的配置）。
+- **TUI**：`Tab`。OpenCode 1.x 看 `tui.json` 里的 `agent_cycle`；OpenCode 2 改到全局 `cli.json`。
 - **改默认档**：改 `default_agent`。
 - **改快捷键**：设置 → 快捷键 → *Model and agent* 分组。**改完需要重启**才生效。
 
@@ -158,9 +158,10 @@ powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
 ## 兼容性
 
 - 在 **OpenCode Desktop 1.19.3（Windows）** 上开发和验证。
+- 档位文件使用 OpenCode 1.x 的公开字段（`permission`、`bash`、`task`）。OpenCode 2 仍会读取 `agent/` 目录，并把这些 V1 字段翻译成原生规则；详见 [`docs/compatibility.md`](docs/compatibility.md)。
 - 只使用公开配置字段（`agent.*.permission`、`default_agent`、`agent.*.disable`），TUI 与桌面版通用。
-- 没有依赖，没有构建步骤，没有可执行代码。
-- CI 在 Ubuntu / macOS / Windows 上校验配置 schema、解析 frontmatter、检查文档链接，并跑一遍安装→重装→卸载的往返测试。
+- 没有运行时依赖，没有构建步骤。安装脚本只复制 Markdown / JSONC，不挂钩 OpenCode 进程。
+- CI 在 Ubuntu / macOS / Windows 上用 Python 3.9 和 3.12 校验配置 schema、解析 frontmatter、检查文档链接，并跑一遍安装→重装→卸载的往返测试。
 
 完整的验证矩阵（版本 × 平台 × 形态）、已知的版本敏感点和自查清单见 [`docs/compatibility.md`](docs/compatibility.md)。
 
@@ -177,10 +178,11 @@ powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
 - **想自己改**：先看 [CONTRIBUTING.md](CONTRIBUTING.md)，里面写明这个仓库接受什么、拒绝什么。
 - **维护节奏**：跟随 OpenCode 的 `permission` schema 变化更新；每次发版记录在 [CHANGELOG.md](CHANGELOG.md) 并打 tag，验证状态记在 [compatibility.md](docs/compatibility.md)。
 
-改完的配置由 CI 把关：`scripts/validate_config.py`（只用标准库）校验 `permission` 的键与值、`examples/opencode.jsonc` 的可解析性、README 里的相对链接；CI 里还会用真正的 YAML 解析器复查一遍 frontmatter，并跑安装/卸载往返测试。本地也能直接跑：
+改完的配置由 CI 把关：`scripts/validate_config.py`（只用标准库）校验 `permission` 的键与值、示例 JSONC 的可解析性、文档里的相对链接；CI 里还会用真正的 YAML 解析器复查一遍 frontmatter，跑单元测试，并做安装/卸载往返。本地也能直接跑：
 
 ```bash
 python scripts/validate_config.py
+python -m unittest discover -s tests -v
 ```
 
 ## 变更记录

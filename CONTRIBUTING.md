@@ -45,6 +45,7 @@
 git clone https://github.com/jeeleonard9-art/opencode-permission-modes.git
 cd opencode-permission-modes
 python scripts/validate_config.py     # 必须 0 error
+python -m unittest discover -s tests -v
 ```
 
 改完提 PR，描述里写清楚「改了什么、为什么、怎么验证的」。
@@ -57,7 +58,7 @@ python scripts/validate_config.py     # 必须 0 error
 | 不改既有语义 | `agent/` 下三个文件的 `permission` 语义只允许「新增档位」的方式扩展 |
 | 双语同步 | 改 `README.md` 必须同步改 `README_EN.md`，结构对齐 |
 | 脚本双版本 | 安装/卸载脚本必须同时提供 PowerShell 与 bash 版本，风格一致（先备份、不覆盖已有配置、输出下一步提示） |
-| CI 必须绿 | `validate` workflow 在 Ubuntu / macOS / Windows 上都要通过 |
+| CI 必须绿 | `validate` workflow 在 Ubuntu / macOS / Windows 上、Python 3.9 与 3.12 都要通过 |
 
 ### 新增一个档位
 

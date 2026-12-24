@@ -15,8 +15,13 @@ from pathlib import Path
 
 import yaml
 
+# Same-directory import: CI runs this file as `python scripts/ci_yaml_check.py`.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from validate_config import parse_frontmatter  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 FORM_TYPES = {"markdown", "input", "textarea", "dropdown", "checkboxes"}
+COMPARE_KEYS = ("description", "mode", "color", "permission")
 
 
 def split_frontmatter(text: str, path: Path) -> str:
@@ -51,6 +56,17 @@ def check_frontmatter() -> tuple[int, int]:
         missing = [k for k in ("description", "mode", "permission") if k not in data]
         if missing:
             print(f"FAIL {rel}: missing keys: {', '.join(missing)}")
+            failures += 1
+            continue
+        try:
+            subset, _body = parse_frontmatter(path)
+        except Exception as exc:  # noqa: BLE001
+            print(f"FAIL {rel}: subset parser rejected a file PyYAML accepted: {exc}")
+            failures += 1
+            continue
+        mismatched = [key for key in COMPARE_KEYS if subset.get(key) != data.get(key)]
+        if mismatched:
+            print(f"FAIL {rel}: subset parser disagrees with PyYAML on {', '.join(mismatched)}")
             failures += 1
             continue
         print(f"OK   {rel}")

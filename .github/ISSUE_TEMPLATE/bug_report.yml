@@ -108,7 +108,7 @@ body:
       label: 本地校验输出
       description: 在仓库目录运行 `python scripts/validate_config.py`，把结果贴在这里
       render: shell
-      placeholder: "OK: 3 agent file(s), 1 preset(s), 1 example config, 2 README(s) checked, 0 warning(s)."
+      placeholder: "OK: 3 agent file(s), 1 preset(s), 2 example config(s), 2 README(s), 5 doc file(s) checked, 0 warning(s)."
     validations:
       required: false
 

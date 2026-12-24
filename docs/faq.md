@@ -2,7 +2,7 @@
 
 ## 按 `Ctrl + .` 没反应
 
-1. 确认你用的是**桌面版**（TUI 的切换键是 `Tab`，取决于 `tui.json` 里的 `agent_cycle`）。
+1. 确认你用的是**桌面版**（TUI 的切换键是 `Tab`。OpenCode 1.x 取决于 `tui.json` 里的 `agent_cycle`；OpenCode 2 改到全局 `cli.json`）。
 2. 确认至少有两个非 subagent 的 agent 可用。如果只剩一个，循环切换看起来就像「没反应」。
 3. 快捷键冲突：在 设置 → 快捷键 → *Model and agent* 里重新绑一个。
 
@@ -26,6 +26,7 @@ Windows 上 `Ctrl + Space` 默认是中文输入法的中英切换，会被系�
 1. 文件真的在配置目录的 `agent/` 下吗？
    - Windows：`C:\Users\<你>\.config\opencode\agent\`
    - macOS / Linux：`~/.config/opencode/agent/`
+   - OpenCode 2 更推荐 `agents/`，但仍会扫描 `agent/`。安装脚本继续写入 `agent/`，这样 1.x 和 2.x 都能读到同一份文件。
 2. frontmatter 里 `mode` 是不是 `primary`（或 `all`）？`subagent` 不会出现在主选择器里。
 3. 有没有写成 `disable: true`？
 4. 重启过应用了吗？（新文件只在启动时扫描）
@@ -101,4 +102,4 @@ permission:
 
 ## 支持哪些版本？
 
-在 OpenCode Desktop 1.19.3（Windows）上验证。只用了公开配置字段，TUI 同样适用，但其他版本请自行验证——完整的验证矩阵和自查清单见 [compatibility.md](compatibility.md)，欢迎提 issue 反馈结果。
+在 OpenCode Desktop 1.19.3（Windows）上验证。只用了公开配置字段，TUI 同样适用。OpenCode 2 仍会翻译这些 V1 档位文件，但 2.x 上的运行时行为本仓库还没有实测——完整的验证矩阵和自查清单见 [compatibility.md](compatibility.md)，欢迎提 issue 反馈结果。

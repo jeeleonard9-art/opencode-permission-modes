@@ -74,7 +74,7 @@ cd opencode-permission-modes
 chmod +x install.sh && ./install.sh
 ```
 
-The script does two things: copies `agent/*.md` into your config directory (anything that differs is backed up as `.bak`; identical files are skipped), and drops in an example config **only if** you don't have one yet. It never overwrites an existing `opencode.json`. It also writes `.opencode-permission-modes.manifest` next to your config, recording what was installed and which backup belongs to which file — that is what the uninstaller uses.
+The script does two things: copies `agent/*.md` into your config directory (anything that differs is backed up as `.bak`; identical files are skipped), and drops in an example config **only if** you don't have one yet. It never overwrites an existing `opencode.json`. It also writes `.opencode-permission-modes.manifest` next to your config, recording what was installed and which backup belongs to which file — that is what the uninstaller uses. A later reinstall or upgrade keeps that original backup as the restore target.
 
 ### Uninstall
 
@@ -112,14 +112,14 @@ It restores the three `.md` files to their pre-install state (or deletes them if
    }
    ```
 
-   See [`examples/opencode.jsonc`](examples/opencode.jsonc). This step is optional; without it, `build` and `plan` simply stay in the list.
+   See [`examples/opencode.jsonc`](examples/opencode.jsonc) for OpenCode 1.x. On OpenCode 2, use the native shape in [`examples/opencode.v2.jsonc`](examples/opencode.v2.jsonc). This step is optional; without it, `build` and `plan` simply stay in the list.
 
 3. Restart OpenCode (new agent files are scanned at startup).
 
 ## Usage
 
 - **Desktop app**: the agent picker above the input box, or `Ctrl + .` / `Shift + Ctrl + .` to cycle.
-- **TUI**: `Tab` (depending on `agent_cycle` in your `tui.json`).
+- **TUI**: `Tab`. OpenCode 1.x reads `agent_cycle` from `tui.json`; OpenCode 2 moved that setting to the global `cli.json`.
 - **Change the default mode**: edit `default_agent`.
 - **Change the keybinding**: Settings → Keybinds → *Model and agent*. **A restart is required.**
 
@@ -158,9 +158,10 @@ More detail in [`docs/how-it-works.md`](docs/how-it-works.md) and [`docs/faq.md`
 ## Compatibility
 
 - Developed and verified on **OpenCode Desktop 1.19.3 (Windows)**.
+- The mode files use OpenCode 1.x public fields (`permission`, `bash`, `task`). OpenCode 2 still discovers the `agent/` directory and translates those V1 fields into native rules; see [`docs/compatibility.md`](docs/compatibility.md).
 - Uses only public config fields (`agent.*.permission`, `default_agent`, `agent.*.disable`); works with both the TUI and the desktop app.
-- No dependencies, no build step, no executable code.
-- CI runs on Ubuntu, macOS and Windows: it validates the permission schema, parses the frontmatter, checks documentation links, and exercises an install → reinstall → uninstall round-trip.
+- No runtime dependencies and no build step. The install scripts only copy Markdown / JSONC; they do not hook the OpenCode process.
+- CI runs on Ubuntu, macOS and Windows with Python 3.9 and 3.12: it validates the permission schema, parses the frontmatter, checks documentation links, and exercises an install → reinstall → uninstall round-trip.
 
 The full matrix (version × platform × form), version-sensitive details and a self-check list live in [`docs/compatibility.md`](docs/compatibility.md).
 
@@ -177,10 +178,11 @@ The full matrix (version × platform × form), version-sensitive details and a s
 - **Want to change something**: read [CONTRIBUTING.md](CONTRIBUTING.md) first; it spells out what this repo accepts and what it rejects.
 - **Cadence**: this tracks changes to OpenCode's `permission` schema; every release is recorded in [CHANGELOG.md](CHANGELOG.md), tagged, and its verification status is kept in [compatibility.md](docs/compatibility.md).
 
-CI guards every change: `scripts/validate_config.py` (standard library only) checks the `permission` keys and values, that `examples/opencode.jsonc` parses, and that relative links in this README resolve; CI then re-parses the frontmatter with a real YAML parser and runs the install/uninstall round-trip. Run the same check locally:
+CI guards every change: `scripts/validate_config.py` (standard library only) checks the `permission` keys and values, that the example JSONC files parse, and that relative links in the docs resolve; CI then re-parses the frontmatter with a real YAML parser, runs the unit tests, and exercises the install/uninstall round-trip. Run the same checks locally:
 
 ```bash
 python scripts/validate_config.py
+python -m unittest discover -s tests -v
 ```
 
 ## Changelog

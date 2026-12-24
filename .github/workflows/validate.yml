@@ -11,23 +11,27 @@ permissions:
 
 jobs:
   validate:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.os }} / py${{ matrix.python }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.9", "3.12"]
 
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
 
-      # Standard-library checks: permission schema, JSONC, README links.
+      # Standard-library checks: permission schema, JSONC, documentation links.
       - name: Validate config (stdlib only)
         run: python scripts/validate_config.py
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
 
       # Second opinion: real YAML parser, so contributors cannot sneak in syntax
       # the subset parser above would misread.
@@ -84,6 +88,13 @@ jobs:
           OPENCODE_CONFIG_DIR="$CFG" ./install.sh
           ls "$CFG"/agent/*.bak >/dev/null
 
+          # Simulate an upgrade or local edit, then reinstall. The original
+          # backup recorded at first install must stay the restore target.
+          printf '%s\n' "edited-after-install" > "$CFG/agent/read-only.md"
+          sleep 1
+          OPENCODE_CONFIG_DIR="$CFG" ./install.sh
+          grep -q "user-owned" "$CFG"/agent/read-only.md.*.bak
+
           OPENCODE_CONFIG_DIR="$CFG" ./uninstall.sh --yes
           test ! -f "$CFG/agent/auto-edit.md"
           test ! -f "$CFG/agent/full-auto.md"
@@ -93,3 +104,31 @@ jobs:
           test -f "$CFG/opencode.jsonc"
 
           echo "round-trip OK"
+
+      - name: PowerShell install / reinstall / uninstall round-trip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $cfg = Join-Path $env:RUNNER_TEMP "ocpm-smoke-ps"
+          if (Test-Path $cfg) { Remove-Item $cfg -Recurse -Force }
+          New-Item -ItemType Directory -Path (Join-Path $cfg "agent") | Out-Null
+          Set-Content -Path (Join-Path $cfg "agent\read-only.md") -Value "user-owned" -Encoding ASCII
+
+          powershell -ExecutionPolicy Bypass -File .\install.ps1 -ConfigDir $cfg
+          if (-not (Test-Path (Join-Path $cfg "agent\auto-edit.md"))) { throw "auto-edit.md missing" }
+          if (-not (Test-Path (Join-Path $cfg "opencode.jsonc"))) { throw "example config missing" }
+
+          powershell -ExecutionPolicy Bypass -File .\install.ps1 -ConfigDir $cfg
+          Set-Content -Path (Join-Path $cfg "agent\read-only.md") -Value "edited-after-install" -Encoding ASCII
+          Start-Sleep -Seconds 1
+          powershell -ExecutionPolicy Bypass -File .\install.ps1 -ConfigDir $cfg
+          $originalBak = Get-ChildItem (Join-Path $cfg "agent") -Filter "read-only.md*.bak" |
+            Where-Object { (Get-Content $_.FullName -Raw) -match "user-owned" }
+          if (-not $originalBak) { throw "original backup was lost after reinstall" }
+
+          powershell -ExecutionPolicy Bypass -File .\uninstall.ps1 -ConfigDir $cfg -Yes
+          $restored = Get-Content (Join-Path $cfg "agent\read-only.md") -Raw
+          if ($restored -notmatch "user-owned") { throw "uninstall did not restore the original file" }
+          if (Test-Path (Join-Path $cfg "agent\auto-edit.md")) { throw "auto-edit.md still present" }
+          if (Test-Path (Join-Path $cfg ".opencode-permission-modes.manifest")) { throw "manifest still present" }
+          Write-Host "powershell round-trip OK"

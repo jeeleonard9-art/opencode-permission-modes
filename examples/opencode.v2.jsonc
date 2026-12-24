@@ -1,0 +1,19 @@
+// Native OpenCode V2 config. V1 users should keep examples/opencode.jsonc.
+// Windows path: C:\Users\<you>\.config\opencode\opencode.jsonc
+//
+// Optional: the three modes work as soon as the agent Markdown files are in
+// the config directory. These two settings only tidy the picker:
+//   1. default_agent     — which mode a new session starts in
+//   2. agents.*.disabled — hide the built-in build / plan agents
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // New sessions start in auto-edit (edits freely, asks before commands)
+  "default_agent": "auto-edit",
+
+  // Hide the built-in agents. Drop the plan line if you still want Plan.
+  "agents": {
+    "build": { "disabled": true },
+    "plan": { "disabled": true }
+  }
+}

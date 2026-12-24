@@ -30,6 +30,13 @@ if [ ! -d "$SRC_AGENT" ]; then
   exit 1
 fi
 
+shopt -s nullglob
+src_files=("$SRC_AGENT"/*.md)
+if [ "${#src_files[@]}" -eq 0 ]; then
+  echo "No agent/*.md files found in $SRC_AGENT" >&2
+  exit 1
+fi
+
 echo ""
 echo "OpenCode Permission Modes"
 echo "Config directory: $CONFIG_DIR"
@@ -49,23 +56,47 @@ unchanged=0
 entries="$(mktemp "${TMPDIR:-/tmp}/ocpm-entries.XXXXXX")"
 trap 'rm -f "$entries"' EXIT
 
-for f in "$SRC_AGENT"/*.md; do
-  [ -e "$f" ] || continue
+unique_backup() {
+  local name="$1"
+  local candidate="$name.$stamp.bak"
+  local n=1
+  while [ -e "$DST_AGENT/$candidate" ]; do
+    candidate="$name.$stamp.$n.bak"
+    n=$((n + 1))
+  done
+  printf '%s' "$candidate"
+}
+
+for f in "${src_files[@]}"; do
   name="$(basename "$f")"
   dst="$DST_AGENT/$name"
   backup=""
+  prior="$(prior_backup "$name")"
 
   if [ -f "$dst" ]; then
     if cmp -s "$dst" "$f"; then
-      backup="$(prior_backup "$name")"
+      backup="$prior"
       printf '%s\t%s\n' "$name" "$backup" >> "$entries"
       echo "  unchanged $name"
       unchanged=$((unchanged + 1))
       continue
     fi
-    backup="$name.$stamp.bak"
-    cp "$dst" "$DST_AGENT/$backup"
-    echo "  backup $name  ->  $backup"
+
+    # Keep the original pre-install backup across upgrades / reinstalls so
+    # uninstall can still restore the user's file. Snapshot the current dest
+    # separately when it is not already that original.
+    if [ -n "$prior" ] && [ -f "$DST_AGENT/$prior" ]; then
+      backup="$prior"
+      if ! cmp -s "$dst" "$DST_AGENT/$prior"; then
+        extra="$(unique_backup "$name")"
+        cp "$dst" "$DST_AGENT/$extra"
+        echo "  backup $name  ->  $extra (kept original $prior)"
+      fi
+    else
+      backup="$(unique_backup "$name")"
+      cp "$dst" "$DST_AGENT/$backup"
+      echo "  backup $name  ->  $backup"
+    fi
   fi
 
   cp "$f" "$dst"

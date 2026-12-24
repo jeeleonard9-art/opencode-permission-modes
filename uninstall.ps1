@@ -12,7 +12,7 @@
     default_agent still points at a mode that no longer exists.
 
 .PARAMETER ConfigDir
-    Config directory. Defaults to ~/.config/opencode
+    Config directory. Defaults to $env:OPENCODE_CONFIG_DIR, then ~/.config/opencode
 
 .PARAMETER Yes
     Skip the confirmation prompt.
@@ -22,9 +22,18 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$ConfigDir = (Join-Path $HOME ".config\opencode"),
+    [string]$ConfigDir,
     [switch]$Yes
 )
+
+if (-not $ConfigDir) {
+    if ($env:OPENCODE_CONFIG_DIR) {
+        $ConfigDir = $env:OPENCODE_CONFIG_DIR
+    }
+    else {
+        $ConfigDir = Join-Path $HOME ".config\opencode"
+    }
+}
 
 $ErrorActionPreference = "Stop"
 
