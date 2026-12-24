@@ -161,7 +161,7 @@ powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
 - 档位文件使用 OpenCode 1.x 的公开字段（`permission`、`bash`、`task`）。OpenCode 2 仍会读取 `agent/` 目录，并把这些 V1 字段翻译成原生规则；详见 [`docs/compatibility.md`](docs/compatibility.md)。
 - 只使用公开配置字段（`agent.*.permission`、`default_agent`、`agent.*.disable`），TUI 与桌面版通用。
 - 没有运行时依赖，没有构建步骤。安装脚本只复制 Markdown / JSONC，不挂钩 OpenCode 进程。
-- CI 在 Ubuntu / macOS / Windows 上用 Python 3.9 和 3.12 校验配置 schema、解析 frontmatter、检查文档链接，并跑一遍安装→重装→卸载的往返测试。
+- CI 在 Ubuntu / macOS / Windows 上用 Python 3.10 和 3.12 校验配置 schema、解析 frontmatter、检查文档链接，并跑一遍安装→重装→卸载的往返测试。校验脚本本身保持 Python 3.9+ 兼容。
 
 完整的验证矩阵（版本 × 平台 × 形态）、已知的版本敏感点和自查清单见 [`docs/compatibility.md`](docs/compatibility.md)。
 

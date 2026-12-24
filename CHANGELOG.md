@@ -22,8 +22,9 @@ tested against this OpenCode build" rather than a runtime dependency change.
 - `examples/opencode.v2.jsonc`: native OpenCode 2 shape for `default_agent`
   and hiding `build` / `plan`.
 - Unit tests for the JSONC/YAML helpers and the bash install round-trip.
-- CI now runs on Python 3.9 and 3.12, compares the subset frontmatter parser
-  with PyYAML, and exercises the PowerShell installer on Windows.
+- CI now runs on Python 3.10 and 3.12, compares the subset frontmatter parser
+  with PyYAML, and exercises the PowerShell installer on Windows. The
+  validator scripts remain compatible with Python 3.9+.
 - Compatibility notes for OpenCode 2: V1 agent files in `agent/` are still
   discovered and translated.
 

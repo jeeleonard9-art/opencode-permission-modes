@@ -161,7 +161,7 @@ More detail in [`docs/how-it-works.md`](docs/how-it-works.md) and [`docs/faq.md`
 - The mode files use OpenCode 1.x public fields (`permission`, `bash`, `task`). OpenCode 2 still discovers the `agent/` directory and translates those V1 fields into native rules; see [`docs/compatibility.md`](docs/compatibility.md).
 - Uses only public config fields (`agent.*.permission`, `default_agent`, `agent.*.disable`); works with both the TUI and the desktop app.
 - No runtime dependencies and no build step. The install scripts only copy Markdown / JSONC; they do not hook the OpenCode process.
-- CI runs on Ubuntu, macOS and Windows with Python 3.9 and 3.12: it validates the permission schema, parses the frontmatter, checks documentation links, and exercises an install → reinstall → uninstall round-trip.
+- CI runs on Ubuntu, macOS and Windows with Python 3.10 and 3.12: it validates the permission schema, parses the frontmatter, checks documentation links, and exercises an install → reinstall → uninstall round-trip. The validator scripts themselves stay compatible with Python 3.9+.
 
 The full matrix (version × platform × form), version-sensitive details and a self-check list live in [`docs/compatibility.md`](docs/compatibility.md).
 
