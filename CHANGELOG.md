@@ -9,6 +9,25 @@ tested against this OpenCode build" rather than a runtime dependency change.
 
 ## [Unreleased]
 
+### Fixed
+
+- Reinstalling or upgrading no longer replaces the original pre-install backup
+  in the manifest, so uninstall still restores the user's file.
+- Backup names no longer collide when two installs land in the same second.
+- The JSONC stripper now accepts a trailing comma followed by a `//` or
+  `/* */` comment.
+
+### Added
+
+- `examples/opencode.v2.jsonc`: native OpenCode 2 shape for `default_agent`
+  and hiding `build` / `plan`.
+- Unit tests for the JSONC/YAML helpers and the bash install round-trip.
+- CI now runs on Python 3.10 and 3.12, compares the subset frontmatter parser
+  with PyYAML, and exercises the PowerShell installer on Windows. The
+  validator scripts remain compatible with Python 3.9+.
+- Compatibility notes for OpenCode 2: V1 agent files in `agent/` are still
+  discovered and translated.
+
 ## [1.0.0] - 2026-10-19
 
 First public release. Verified on **OpenCode Desktop 1.19.3 (Windows)**.

@@ -4,7 +4,7 @@
 
 ## 1. Agent 就是配置目录里的一个 Markdown 文件
 
-OpenCode 启动时会扫描配置目录下的 `agent/` 与 `agents/`（递归、含子目录），每个 `.md` 文件变成一个 agent：
+OpenCode 启动时会扫描配置目录下的 `agent/` 与 `agents/`（递归、含子目录），每个 `.md` 文件变成一个 agent。OpenCode 2 更推荐 `agents/`，但仍然发现 V1 的 `agent/`：
 
 - YAML frontmatter → agent 配置
 - 正文 → 该 agent 的 system prompt
@@ -90,6 +90,8 @@ permission:
 OpenCode 内置 agent 的权限基线是 `"*": allow`，而**自定义 agent 的 `question` 默认是 `deny`**。也就是说，如果你不显式写 `question: allow`，agent 就无法向你提问。
 
 这就是三个文件里都能看到 `question: allow` 的原因。少了它，`read-only` 档会变得很难用：agent 既不能改东西，又没法问你问题，只能干瞪眼。
+
+OpenCode 2 仍会读取这些 V1 字段，并在内存里翻译：`permission` → `permissions`，`bash` → `shell`，`task` → `subagent`。不要在同一份 frontmatter 里混用 `permission` 和 `permissions`，否则 2.x 会整份按 V2 读，V1 规则会被丢掉。
 
 ## 7. 为什么还留着 `doom_loop: ask`
 

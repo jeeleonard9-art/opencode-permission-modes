@@ -16,7 +16,7 @@
     your original files back.
 
 .PARAMETER ConfigDir
-    Config directory. Defaults to ~/.config/opencode
+    Config directory. Defaults to $env:OPENCODE_CONFIG_DIR, then ~/.config/opencode
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\install.ps1
@@ -26,8 +26,17 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$ConfigDir = (Join-Path $HOME ".config\opencode")
+    [string]$ConfigDir
 )
+
+if (-not $ConfigDir) {
+    if ($env:OPENCODE_CONFIG_DIR) {
+        $ConfigDir = $env:OPENCODE_CONFIG_DIR
+    }
+    else {
+        $ConfigDir = Join-Path $HOME ".config\opencode"
+    }
+}
 
 $ErrorActionPreference = "Stop"
 
@@ -38,6 +47,11 @@ $manifestPath = Join-Path $ConfigDir ".opencode-permission-modes.manifest"
 
 if (-not (Test-Path $srcAgent)) {
     throw "Cannot find the agent directory: $srcAgent (run this script from the repo root)"
+}
+
+$srcFiles = @(Get-ChildItem $srcAgent -Filter *.md | Sort-Object Name)
+if ($srcFiles.Count -eq 0) {
+    throw "No agent/*.md files found in $srcAgent"
 }
 
 Write-Host ""
@@ -62,23 +76,47 @@ $installed = 0
 $unchanged = 0
 $entries = New-Object System.Collections.Generic.List[string]
 
-foreach ($f in Get-ChildItem $srcAgent -Filter *.md | Sort-Object Name) {
+function Get-UniqueBackupName([string]$name, [string]$stampValue) {
+    $candidate = "$name.$stampValue.bak"
+    $n = 1
+    while (Test-Path (Join-Path $dstAgent $candidate)) {
+        $candidate = "$name.$stampValue.$n.bak"
+        $n++
+    }
+    return $candidate
+}
+
+foreach ($f in $srcFiles) {
     $dst = Join-Path $dstAgent $f.Name
     $backup = ""
+    $priorBackup = ""
+    if ($prior.ContainsKey($f.Name)) { $priorBackup = $prior[$f.Name] }
 
     if (Test-Path $dst) {
         $sameHash = (Get-FileHash $dst -Algorithm SHA256).Hash -eq (Get-FileHash $f.FullName -Algorithm SHA256).Hash
         if ($sameHash) {
-            if ($prior.ContainsKey($f.Name)) { $backup = $prior[$f.Name] }
+            $backup = $priorBackup
             $entries.Add($f.Name + "`t" + $backup)
             Write-Host ("  unchanged " + $f.Name)
             $unchanged++
             continue
         }
-        $bak = "$dst.$stamp.bak"
-        Copy-Item $dst $bak -Force
-        $backup = Split-Path -Leaf $bak
-        Write-Host ("  backup " + $f.Name + "  ->  " + $backup)
+
+        $priorPath = if ($priorBackup) { Join-Path $dstAgent $priorBackup } else { "" }
+        if ($priorBackup -and (Test-Path $priorPath)) {
+            $backup = $priorBackup
+            $sameAsOriginal = (Get-FileHash $dst -Algorithm SHA256).Hash -eq (Get-FileHash $priorPath -Algorithm SHA256).Hash
+            if (-not $sameAsOriginal) {
+                $extra = Get-UniqueBackupName $f.Name $stamp
+                Copy-Item $dst (Join-Path $dstAgent $extra) -Force
+                Write-Host ("  backup " + $f.Name + "  ->  " + $extra + " (kept original " + $priorBackup + ")")
+            }
+        }
+        else {
+            $backup = Get-UniqueBackupName $f.Name $stamp
+            Copy-Item $dst (Join-Path $dstAgent $backup) -Force
+            Write-Host ("  backup " + $f.Name + "  ->  " + $backup)
+        }
     }
 
     Copy-Item $f.FullName $dst -Force

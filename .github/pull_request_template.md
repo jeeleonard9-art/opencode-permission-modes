@@ -9,6 +9,7 @@
 ## 检查清单
 
 - [ ] `python scripts/validate_config.py` 通过
+- [ ] `python -m unittest discover -s tests -v` 通过
 - [ ] 没有引入插件、hook 或运行时依赖
 - [ ] 没有改动 `agent/read-only.md` / `auto-edit.md` / `full-auto.md` 的权限语义
 - [ ] 改了 `README.md` 的话，`README_EN.md` 已同步
